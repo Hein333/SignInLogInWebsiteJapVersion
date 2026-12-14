@@ -1,5 +1,6 @@
 import os
 from flask import Flask,render_template,request
+from werkzeug.security import generate_password_hash, check_password_hash
 import oracledb
 
 app = Flask(__name__)
@@ -19,8 +20,6 @@ def connectDatabase():
                 cursor.execute("SELECT * FROM users1")
 
                 rows = cursor.fetchall()
-                print(rows)
-                print(cursor)
                 return rows
 
     except Exception as e:
@@ -44,7 +43,6 @@ def UsernameCheckInDatabase(Username,datalist):
             break
         elif Username not in usernamelist:
             usernamelist.append(Username)
-            print(usernamelist)
             print("Username added")
             result = True
             break
@@ -69,7 +67,6 @@ def GmailCheckInDatabase(Gmail,datalist):
             break
         elif Gmail not in gmaillist:
             gmaillist.append(Gmail)
-            print(gmaillist)
             print("Gamil added")
             result = True
             break
@@ -108,10 +105,8 @@ def checkUserNameGmailPassword(value,password):
             with connection.cursor() as cursor:
                 sql = "SELECT password FROM users1 WHERE gmail = :2 or username = :2"
                 cursor.execute(sql,{"2":value})
-                print(cursor)
                 rows = cursor.fetchall()
-                print(rows)
-                if password == rows[0][0]:
+                if rows and check_password_hash(rows[0][0], password):
                     print("logged in")
                     return True
                 else:
@@ -140,6 +135,7 @@ def LogIn():
 #creating account 
 @app.route("/CreateAccount",methods=["post"])
 def CreteAccount():
+    datalist = connectDatabase() 
     UserName = request.form["UserName"]
     Gmail = request.form["Gmail"]
     Password = request.form["Password"]
@@ -154,7 +150,7 @@ def CreteAccount():
             with oracledb.connect(user=DB_USER,password=DB_PASSWORD,dsn = DB_DSN) as connection:
                 with connection.cursor() as cursor:
                     sql = "INSERT INTO users1(GMAIL,USERNAME,PASSWORD) VALUES(:1,:2,:3)"
-                    cursor.execute(sql, (Gmail,UserName,Password))
+                    cursor.execute(sql, (Gmail,UserName,generate_password_hash(Password)))
                     cursor.execute("COMMIT")
 
                     rows = cursor.fetchall()
